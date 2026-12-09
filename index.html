@@ -1,1 +1,1546 @@
 <!DOCTYPE html>
+<html lang="en" data-theme="bright">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Community Report and Resolution System</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Font: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =========================================================
+       THEME CUSTOM PROPERTIES (BRIGHT DEFAULT & DARK MODE)
+       ========================================================= */
+    :root[data-theme="bright"] {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-secondary: #f1f5f9;
+      --bg-input: #f8fafc;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --hero-from: #1e3a8a;
+      --hero-to: #2563eb;
+      --shadow-card: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
+    }
+
+    :root[data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-secondary: #1e293b;
+      --bg-input: #0f172a;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: #1f2937;
+      --hero-from: #0f172a;
+      --hero-to: #1e3a8a;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+    }
+
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+      box-shadow: var(--shadow-card);
+    }
+
+    .theme-surface {
+      background-color: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    .theme-input {
+      background-color: var(--bg-input);
+      border-color: var(--border-color);
+      color: var(--text-main);
+    }
+
+    .theme-input:focus {
+      border-color: var(--accent);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .theme-text-muted {
+      color: var(--text-muted);
+    }
+
+    .theme-border {
+      border-color: var(--border-color);
+    }
+
+    .hero-gradient {
+      background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
+    }
+
+    /* Section transitions */
+    .view-section {
+      display: none;
+      animation: fadeSlide 0.22s ease-out;
+    }
+    .view-section.active {
+      display: block;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Shake animation for invalid OTP */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+    .shake-anim {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    .dropzone-active {
+      border-color: var(--accent) !important;
+      background-color: rgba(59, 130, 246, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- ========================================================= -->
+  <!-- TOAST NOTIFICATIONS & SIMULATED SMS OTP BANNER            -->
+  <!-- ========================================================= -->
+  <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[92%] sm:w-full pointer-events-none"></div>
+
+  <div id="smsToast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] hidden max-w-md w-[92%] bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-blue-500/50">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-lg shrink-0">
+        <i class="fa-solid fa-comment-sms"></i>
+      </div>
+      <div class="flex-1">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">PCMC Smart Citizen Gateway</span>
+          <button onclick="document.getElementById('smsToast').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs p-1">✕</button>
+        </div>
+        <p id="smsToastBody" class="text-xs text-slate-100 mt-1 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. SEPARATE LOGIN PORTAL (NO VISIBLE ADMIN CREDENTIALS)   -->
+  <!-- ========================================================= -->
+  <div id="authScreen" class="relative min-h-screen flex items-center justify-center p-4">
+    <!-- Top-Right Theme Toggle on Login Screen -->
+    <button onclick="toggleTheme()" class="theme-toggle-btn fixed top-4 right-4 z-30 px-3.5 py-2 rounded-xl theme-card border text-xs font-bold flex items-center gap-2 hover:opacity-90 cursor-pointer">
+      <span class="theme-toggle-label">🌙 Dark Mode</span>
+    </button>
+
+    <div class="max-w-md w-full theme-card rounded-3xl border p-7 sm:p-9">
+      <!-- Brand Header -->
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl mx-auto mb-3 shadow-lg shadow-blue-600/25">
+          <i class="fa-solid fa-city"></i>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-bold uppercase tracking-wider mb-1">
+          Akurdi – Wakad Civic Corridor
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Smart Community System</h1>
+        <p class="text-xs theme-text-muted mt-1">Report and Resolution Portal</p>
+      </div>
+
+      <!-- Login Role Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl theme-surface border mb-6">
+        <button id="tabBtnResident" type="button" onclick="switchAuthTab('resident')" class="py-2.5 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm">
+          <i class="fa-solid fa-user mr-1.5"></i> Resident Login
+        </button>
+        <button id="tabBtnAdmin" type="button" onclick="switchAuthTab('admin')" class="py-2.5 rounded-xl text-xs font-bold transition theme-text-muted hover:text-blue-600">
+          <i class="fa-solid fa-shield-halved mr-1.5"></i> Admin Login
+        </button>
+      </div>
+
+      <!-- Resident Login Form -->
+      <form id="residentLoginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider theme-text-muted mb-1.5">Full Name *</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-3.5 theme-text-muted text-xs"></i>
+            <input id="resLoginName" type="text" required placeholder="e.g., Aarav Sharma" class="w-full pl-9 pr-4 py-3 rounded-xl theme-input border text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider theme-text-muted mb-1.5">10-Digit Mobile Number *</label>
+          <div class="relative">
+            <i class="fa-solid fa-mobile-screen-button absolute left-3.5 top-3.5 theme-text-muted text-xs"></i>
+            <input id="resLoginMobile" type="tel" required placeholder="e.g., 9876543210" class="w-full pl-9 pr-4 py-3 rounded-xl theme-input border text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider theme-text-muted mb-1.5">Ward / Area *</label>
+          <div class="relative">
+            <i class="fa-solid fa-location-dot absolute left-3.5 top-3.5 theme-text-muted text-xs"></i>
+            <select id="resLoginWard" class="w-full pl-9 pr-4 py-3 rounded-xl theme-input border text-sm">
+              <option value="Akurdi">Akurdi</option>
+              <option value="Ravet">Ravet</option>
+              <option value="Punawale">Punawale</option>
+              <option value="Tathawade" selected>Tathawade</option>
+              <option value="Dange Chowk">Dange Chowk</option>
+              <option value="Bhumkar Chowk">Bhumkar Chowk</option>
+              <option value="Wakad">Wakad</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i> Send OTP
+        </button>
+      </form>
+
+      <!-- Admin Login Form (No hints or demo credentials) -->
+      <form id="adminLoginForm" class="space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider theme-text-muted mb-1.5">Admin ID *</label>
+          <div class="relative">
+            <i class="fa-solid fa-id-badge absolute left-3.5 top-3.5 theme-text-muted text-xs"></i>
+            <input id="admLoginId" type="text" required placeholder="Enter Department Admin ID" class="w-full pl-9 pr-4 py-3 rounded-xl theme-input border text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider theme-text-muted mb-1.5">Password *</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 theme-text-muted text-xs"></i>
+            <input id="admLoginPass" type="password" required placeholder="••••••••" class="w-full pl-9 pr-4 py-3 rounded-xl theme-input border text-sm font-mono" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Console
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t theme-border text-center text-[11px] theme-text-muted">
+        <i class="fa-solid fa-shield-halved text-blue-500 mr-1"></i> 100% Offline-Ready Civic Portal
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1.1 RESIDENT 4-DIGIT OTP VERIFICATION MODAL               -->
+  <!-- ========================================================= -->
+  <div id="otpModal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="otpCard" class="theme-card border rounded-3xl max-w-sm w-full p-7 text-center space-y-5">
+      <div class="w-14 h-14 rounded-2xl bg-blue-500/15 text-blue-500 flex items-center justify-center text-2xl mx-auto">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <div>
+        <h3 class="text-xl font-extrabold">OTP Verification</h3>
+        <p class="text-xs theme-text-muted mt-1">
+          Enter the 4-digit code sent to <br /><span id="otpTargetMobile" class="font-mono font-bold text-blue-500"></span>
+        </p>
+      </div>
+
+      <div class="flex justify-center gap-2.5">
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit w-12 h-14 text-center text-2xl font-extrabold font-mono rounded-xl theme-input border-2 transition" />
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit w-12 h-14 text-center text-2xl font-extrabold font-mono rounded-xl theme-input border-2 transition" />
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit w-12 h-14 text-center text-2xl font-extrabold font-mono rounded-xl theme-input border-2 transition" />
+        <input type="text" maxlength="1" inputmode="numeric" class="otp-digit w-12 h-14 text-center text-2xl font-extrabold font-mono rounded-xl theme-input border-2 transition" />
+      </div>
+
+      <div id="otpErrorMsg" class="text-xs font-bold text-rose-500 min-h-[16px]"></div>
+
+      <div class="text-xs theme-text-muted">
+        Didn't receive code?
+        <button id="resendOtpBtn" type="button" onclick="resendOtp()" disabled class="font-bold text-blue-500 hover:underline disabled:opacity-40 disabled:cursor-not-allowed ml-1">
+          Resend in <span id="resendTimer">30</span>s
+        </button>
+      </div>
+
+      <div class="space-y-2 pt-1">
+        <button type="button" onclick="verifyOtp()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition">
+          Verify &amp; Continue
+        </button>
+        <button type="button" onclick="cancelOtp()" class="w-full py-2 text-xs font-semibold theme-text-muted hover:text-blue-500">
+          Cancel &amp; Edit Number
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. RESIDENT WORKSPACE                                     -->
+  <!-- ========================================================= -->
+  <div id="residentApp" class="hidden min-h-screen flex flex-col">
+    <!-- Resident Top Navbar -->
+    <header class="sticky top-0 z-40 theme-card border-b">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <button onclick="switchResView('home')" class="flex items-center gap-2.5 text-left">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+              <i class="fa-solid fa-city"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-sm sm:text-base leading-tight">Smart Community</div>
+              <div id="resNavUser" class="text-[11px] theme-text-muted leading-tight">Resident Portal</div>
+            </div>
+          </button>
+
+          <!-- Desktop Nav -->
+          <nav class="hidden lg:flex items-center gap-1.5">
+            <button onclick="switchResView('home')" data-res-nav="home" class="res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-house"></i> Home
+            </button>
+            <button onclick="switchResView('report')" data-res-nav="report" class="res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-bullhorn"></i> Report Issue
+            </button>
+            <button onclick="switchResView('track')" data-res-nav="track" class="res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-magnifying-glass"></i> Track Complaint
+            </button>
+            <button onclick="switchResView('tickets')" data-res-nav="tickets" class="res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-ticket"></i> My Tickets
+            </button>
+            <button onclick="toggleTheme()" class="theme-toggle-btn ml-1 px-3 py-2 rounded-xl theme-surface border text-xs font-bold transition">
+              <span class="theme-toggle-label">🌙 Dark Mode</span>
+            </button>
+            <button onclick="logout()" class="ml-1 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-power-off"></i> Logout
+            </button>
+          </nav>
+
+          <!-- Mobile Actions -->
+          <div class="flex items-center gap-2 lg:hidden">
+            <button onclick="toggleTheme()" class="theme-toggle-btn px-2.5 py-2 rounded-xl theme-surface border text-xs font-bold">
+              <span class="theme-toggle-label">🌙 Dark Mode</span>
+            </button>
+            <button onclick="toggleResMobileMenu()" class="p-2.5 rounded-xl theme-surface border">
+              <i id="resMobileIcon" class="fa-solid fa-bars text-base"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Drawer -->
+      <div id="resMobileMenu" class="hidden lg:hidden theme-card border-t px-4 py-3 space-y-1.5">
+        <button onclick="switchResView('home'); toggleResMobileMenu(false)" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-500/10">Home</button>
+        <button onclick="switchResView('report'); toggleResMobileMenu(false)" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-500/10">Report Issue</button>
+        <button onclick="switchResView('track'); toggleResMobileMenu(false)" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-500/10">Track Complaint</button>
+        <button onclick="switchResView('tickets'); toggleResMobileMenu(false)" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-500/10">My Tickets</button>
+        <button onclick="logout()" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-bold text-rose-500 bg-rose-500/10">Logout</button>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full">
+      <!-- RESIDENT VIEW 1: HOME -->
+      <section id="res-view-home" class="view-section active">
+        <div class="hero-gradient text-white">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold mb-5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Akurdi – Tathawade – Wakad Smart Corridor
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
+              Smart Community Report and Resolution System
+            </h1>
+            <p class="mt-4 text-sm sm:text-base text-blue-100 max-w-2xl mx-auto leading-relaxed">
+              Report civic issues with photo proof and live GPS coordinates, track real-time progress by Complaint ID, and verify resolutions directly with your department.
+            </p>
+            <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <button onclick="switchResView('report')" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-sm shadow-xl transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus-circle text-blue-600"></i> Report an Issue
+              </button>
+              <button onclick="switchResView('track')" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-sm transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-magnifying-glass"></i> Track Complaint
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Community Impact KPI Cards -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="theme-card rounded-2xl p-5 border flex items-center gap-4">
+              <div class="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center text-lg"><i class="fa-solid fa-clipboard-list"></i></div>
+              <div>
+                <div class="text-[11px] font-bold uppercase theme-text-muted">Total Reports</div>
+                <div id="homeStatTotal" class="text-2xl font-extrabold">0</div>
+              </div>
+            </div>
+            <div class="theme-card rounded-2xl p-5 border flex items-center gap-4">
+              <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-lg"><i class="fa-solid fa-clock"></i></div>
+              <div>
+                <div class="text-[11px] font-bold uppercase theme-text-muted">Pending</div>
+                <div id="homeStatPending" class="text-2xl font-extrabold text-amber-500">0</div>
+              </div>
+            </div>
+            <div class="theme-card rounded-2xl p-5 border flex items-center gap-4">
+              <div class="w-11 h-11 rounded-xl bg-sky-500/15 text-blue-500 flex items-center justify-center text-lg"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+              <div>
+                <div class="text-[11px] font-bold uppercase theme-text-muted">In Progress</div>
+                <div id="homeStatProgress" class="text-2xl font-extrabold text-blue-500">0</div>
+              </div>
+            </div>
+            <div class="theme-card rounded-2xl p-5 border flex items-center gap-4">
+              <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-lg"><i class="fa-solid fa-circle-check"></i></div>
+              <div>
+                <div class="text-[11px] font-bold uppercase theme-text-muted">Resolved / Closed</div>
+                <div id="homeStatResolved" class="text-2xl font-extrabold text-emerald-500">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Step How It Works -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div class="text-center mb-8">
+            <span class="text-xs font-bold uppercase tracking-widest text-blue-500">Simple Process</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">How It Works</h2>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="theme-card rounded-2xl p-6 border">
+              <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center mb-3">1</div>
+              <h3 class="font-bold mb-1.5">Report with Photo &amp; GPS</h3>
+              <p class="text-xs sm:text-sm theme-text-muted leading-relaxed">Select the civic category, share your live location, and upload a compressed photo of the problem.</p>
+            </div>
+            <div class="theme-card rounded-2xl p-6 border">
+              <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center mb-3">2</div>
+              <h3 class="font-bold mb-1.5">Department Resolution</h3>
+              <p class="text-xs sm:text-sm theme-text-muted leading-relaxed">The assigned department admin starts work and uploads mandatory photographic proof upon completion.</p>
+            </div>
+            <div class="theme-card rounded-2xl p-6 border">
+              <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center mb-3">3</div>
+              <h3 class="font-bold mb-1.5">Track &amp; Verify</h3>
+              <p class="text-xs sm:text-sm theme-text-muted leading-relaxed">Monitor progress with your Complaint ID and click <b>Verify &amp; Close</b> once you confirm the fix.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clickable Civic Category Cards -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14">
+          <div class="theme-card rounded-3xl p-6 sm:p-8 border">
+            <h2 class="text-xl sm:text-2xl font-extrabold mb-5">Select a Category to Report</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <button onclick="quickReportCat('Water Leakage')" class="group text-left p-5 rounded-2xl theme-surface hover:bg-blue-600 border transition">
+                <div class="text-2xl mb-2">💧</div>
+                <div class="font-bold group-hover:text-white text-sm">Water Leakage</div>
+                <div class="text-[11px] theme-text-muted group-hover:text-blue-100 mt-1">Water Department</div>
+              </button>
+              <button onclick="quickReportCat('Garbage')" class="group text-left p-5 rounded-2xl theme-surface hover:bg-blue-600 border transition">
+                <div class="text-2xl mb-2">🗑️</div>
+                <div class="font-bold group-hover:text-white text-sm">Garbage</div>
+                <div class="text-[11px] theme-text-muted group-hover:text-blue-100 mt-1">Sanitation Team</div>
+              </button>
+              <button onclick="quickReportCat('Pothole')" class="group text-left p-5 rounded-2xl theme-surface hover:bg-blue-600 border transition">
+                <div class="text-2xl mb-2">🛣️</div>
+                <div class="font-bold group-hover:text-white text-sm">Pothole</div>
+                <div class="text-[11px] theme-text-muted group-hover:text-blue-100 mt-1">Road Department</div>
+              </button>
+              <button onclick="quickReportCat('Streetlight')" class="group text-left p-5 rounded-2xl theme-surface hover:bg-blue-600 border transition">
+                <div class="text-2xl mb-2">💡</div>
+                <div class="font-bold group-hover:text-white text-sm">Streetlight</div>
+                <div class="text-[11px] theme-text-muted group-hover:text-blue-100 mt-1">Electrical Department</div>
+              </button>
+              <button onclick="quickReportCat('Drainage')" class="group text-left p-5 rounded-2xl theme-surface hover:bg-blue-600 border transition">
+                <div class="text-2xl mb-2">🌧️</div>
+                <div class="font-bold group-hover:text-white text-sm">Drainage</div>
+                <div class="text-[11px] theme-text-muted group-hover:text-blue-100 mt-1">Drainage Department</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESIDENT VIEW 2: REPORT ISSUE -->
+      <section id="res-view-report" class="view-section max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="mb-6">
+          <span class="text-xs font-bold uppercase tracking-widest text-blue-500">Citizen Grievance Form</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Report a Community Issue</h2>
+        </div>
+
+        <div class="theme-card rounded-3xl p-6 sm:p-8 border">
+          <form id="complaintForm" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Ward *</label>
+                <select id="repWard" required class="w-full px-3.5 py-3 rounded-xl theme-input border text-sm">
+                  <option value="Akurdi">Akurdi</option>
+                  <option value="Ravet">Ravet</option>
+                  <option value="Punawale">Punawale</option>
+                  <option value="Tathawade" selected>Tathawade</option>
+                  <option value="Dange Chowk">Dange Chowk</option>
+                  <option value="Bhumkar Chowk">Bhumkar Chowk</option>
+                  <option value="Wakad">Wakad</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Category *</label>
+                <select id="repCat" required class="w-full px-3.5 py-3 rounded-xl theme-input border text-sm">
+                  <option value="Water Leakage">💧 Water Leakage</option>
+                  <option value="Garbage">🗑️ Garbage</option>
+                  <option value="Pothole">🛣️ Pothole</option>
+                  <option value="Streetlight">💡 Streetlight</option>
+                  <option value="Drainage">🌧️ Drainage</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Priority *</label>
+                <select id="repPriority" required class="w-full px-3.5 py-3 rounded-xl theme-input border text-sm">
+                  <option value="Normal">Normal</option>
+                  <option value="High">High</option>
+                  <option value="Urgent">Urgent</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Landmark / Location &amp; Live GPS *</label>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <input id="repLandmark" type="text" required placeholder="e.g., Near RSCOE Gate / Main Bus Stop" class="flex-1 px-4 py-3 rounded-xl theme-input border text-sm" />
+                <button type="button" id="gpsBtn" onclick="captureLiveLocation()" class="px-5 py-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 border border-blue-500/30 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shrink-0">
+                  <i class="fa-solid fa-location-crosshairs"></i> Share Current Location
+                </button>
+              </div>
+              <div id="gpsBadge" class="hidden mt-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs text-emerald-500">
+                <span><i class="fa-solid fa-circle-check mr-1.5"></i> GPS Captured: <b id="gpsCoordsText" class="font-mono"></b></span>
+                <button type="button" onclick="clearGps()" class="text-rose-500 font-bold hover:underline">Remove</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Description *</label>
+              <textarea id="repDesc" rows="3" required placeholder="Describe the issue clearly for the field team..." class="w-full px-4 py-3 rounded-xl theme-input border text-sm"></textarea>
+            </div>
+
+            <!-- Drag and Drop Photo Upload -->
+            <div>
+              <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Photo Upload (Optional)</label>
+              <div id="resDropzone" onclick="document.getElementById('repPhoto').click()" class="cursor-pointer border-2 border-dashed theme-border theme-surface rounded-2xl p-6 text-center transition">
+                <input id="repPhoto" type="file" accept="image/*" class="hidden" onchange="handleResPhoto(this.files[0])" />
+                <div id="resPhotoPlaceholder">
+                  <i class="fa-solid fa-cloud-arrow-up text-2xl text-blue-500 mb-2"></i>
+                  <p class="text-xs font-bold">Drag &amp; drop a photo here, or click to browse</p>
+                  <p class="text-[11px] theme-text-muted mt-0.5">Auto-compressed (max 500px, 60% JPEG) for offline storage</p>
+                </div>
+                <div id="resPhotoPreviewWrap" class="hidden" onclick="event.stopPropagation()">
+                  <img id="resPhotoPreview" src="" alt="Preview" class="max-h-48 mx-auto rounded-xl border theme-border" />
+                  <button type="button" onclick="clearResPhoto()" class="mt-2.5 px-3 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-xs font-bold">Remove Photo</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition">
+              <i class="fa-solid fa-paper-plane mr-1.5"></i> Submit Complaint
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- RESIDENT VIEW 3: TRACK COMPLAINT -->
+      <section id="res-view-track" class="view-section max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="mb-6">
+          <span class="text-xs font-bold uppercase tracking-widest text-blue-500">Live Status Lookup</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Track Complaint by ID</h2>
+        </div>
+
+        <div class="theme-card rounded-3xl p-6 sm:p-8 border">
+          <form id="trackForm" class="flex flex-col sm:flex-row gap-3">
+            <input id="trackInput" type="text" required placeholder="Enter Complaint ID (e.g., SCR-1001)" class="flex-1 px-4 py-3 rounded-xl theme-input border text-sm font-mono uppercase" />
+            <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition">
+              <i class="fa-solid fa-magnifying-glass mr-1.5"></i> Track
+            </button>
+          </form>
+
+          <!-- Quick-Click Sample ID Chips -->
+          <div class="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
+            <span class="theme-text-muted font-semibold">Quick lookup:</span>
+            <div id="sampleIdChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div id="trackResultArea" class="mt-6"></div>
+        </div>
+      </section>
+
+      <!-- RESIDENT VIEW 4: MY TICKETS -->
+      <section id="res-view-tickets" class="view-section max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-widest text-blue-500">Personal History</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">My Tickets</h2>
+          </div>
+          <span id="myTicketsCount" class="px-3.5 py-1.5 rounded-full bg-blue-500/15 text-blue-500 text-xs font-bold">0 Tickets</span>
+        </div>
+        <div id="myTicketsList" class="space-y-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. ADMIN WORKSPACE (DEPARTMENT-SCOPED DASHBOARD)          -->
+  <!-- ========================================================= -->
+  <div id="adminApp" class="hidden min-h-screen flex flex-col">
+    <!-- Admin Top Navbar -->
+    <header class="sticky top-0 z-40 theme-card border-b">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-md shadow-blue-600/20">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div id="admHeaderDept" class="font-extrabold text-sm sm:text-base leading-tight">Department Console</div>
+            <div id="admHeaderCategory" class="text-[11px] theme-text-muted leading-tight">Admin Dashboard</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="toggleTheme()" class="theme-toggle-btn px-3 py-2 rounded-xl theme-surface border text-xs font-bold transition">
+            <span class="theme-toggle-label">🌙 Dark Mode</span>
+          </button>
+          <button onclick="openModal('resetModal')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl theme-surface border text-xs font-bold hover:text-blue-500 transition">
+            <i class="fa-solid fa-rotate-left"></i> Reset Demo Data
+          </button>
+          <button onclick="logout()" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-power-off"></i> Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <!-- Admin KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="theme-card rounded-2xl p-5 border border-l-4 border-l-blue-600">
+          <div class="text-xs font-bold uppercase theme-text-muted">Total</div>
+          <div id="admKpiTotal" class="text-3xl font-extrabold mt-1">0</div>
+        </div>
+        <div class="theme-card rounded-2xl p-5 border border-l-4 border-l-amber-500">
+          <div class="text-xs font-bold uppercase theme-text-muted">Pending</div>
+          <div id="admKpiPending" class="text-3xl font-extrabold text-amber-500 mt-1">0</div>
+        </div>
+        <div class="theme-card rounded-2xl p-5 border border-l-4 border-l-blue-500">
+          <div class="text-xs font-bold uppercase theme-text-muted">In Progress</div>
+          <div id="admKpiProgress" class="text-3xl font-extrabold text-blue-500 mt-1">0</div>
+        </div>
+        <div class="theme-card rounded-2xl p-5 border border-l-4 border-l-emerald-500">
+          <div class="text-xs font-bold uppercase theme-text-muted">Resolved / Closed</div>
+          <div id="admKpiResolved" class="text-3xl font-extrabold text-emerald-500 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Filter Tabs & Real-time Search -->
+      <div class="theme-card rounded-2xl p-4 border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setAdminTab('Pending')" data-adm-tab="Pending" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition">Pending</button>
+          <button onclick="setAdminTab('In Progress')" data-adm-tab="In Progress" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition">In Progress</button>
+          <button onclick="setAdminTab('Resolved')" data-adm-tab="Resolved" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition">Resolved / Closed</button>
+          <button onclick="setAdminTab('All')" data-adm-tab="All" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition">All</button>
+        </div>
+        <div class="relative w-full md:w-80">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 theme-text-muted text-xs"></i>
+          <input id="admSearchInput" type="text" oninput="renderAdminDashboard()" placeholder="Search ID, ward, landmark, or resident..." class="w-full pl-9 pr-4 py-2.5 rounded-xl theme-input border text-xs" />
+        </div>
+      </div>
+
+      <!-- Admin Complaints List -->
+      <div id="admComplaintsList" class="space-y-4"></div>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS (CONFIRMATION, RESOLVE, RESET, LIGHTBOX)           -->
+  <!-- ========================================================= -->
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" onclick="if(event.target===this) closeModal('confirmModal')" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="theme-card border rounded-3xl max-w-md w-full p-7 text-center space-y-5">
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-3xl mx-auto">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+      <div>
+        <h3 class="text-xl font-extrabold">Complaint Submitted!</h3>
+        <p class="text-xs theme-text-muted mt-1">Routed directly to the assigned municipal department.</p>
+      </div>
+      <div class="p-4 rounded-2xl theme-surface border">
+        <div class="text-[11px] font-bold uppercase theme-text-muted">Your Complaint ID</div>
+        <div id="confirmIdText" class="text-2xl font-mono font-extrabold text-blue-500 mt-1">SCR-1006</div>
+      </div>
+      <div class="flex gap-2.5">
+        <button onclick="copyLastId()" class="flex-1 py-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 font-bold text-xs transition">
+          <i class="fa-regular fa-copy mr-1"></i> Copy ID
+        </button>
+        <button onclick="goTrackLastId()" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
+          <i class="fa-solid fa-magnifying-glass mr-1"></i> Track Now
+        </button>
+      </div>
+      <button onclick="closeModal('confirmModal')" class="text-xs font-semibold theme-text-muted hover:text-blue-500">Close</button>
+    </div>
+  </div>
+
+  <!-- Admin Resolve Modal (Mandatory Note & Photo Proof) -->
+  <div id="resolveModal" onclick="if(event.target===this) closeModal('resolveModal')" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="theme-card border rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i> Resolve Complaint
+        </h3>
+        <button onclick="closeModal('resolveModal')" class="theme-text-muted hover:text-rose-500"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <p class="text-xs theme-text-muted">
+        Provide a resolution note and upload a mandatory <b>Proof of Resolution</b> photo for <span id="resolveTicketIdText" class="font-mono font-bold text-blue-500"></span>.
+      </p>
+
+      <div>
+        <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Resolution Note *</label>
+        <textarea id="admResolveNote" rows="2" required placeholder="e.g., Pipe repaired and pressure tested." class="w-full px-3.5 py-2.5 rounded-xl theme-input border text-xs"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase theme-text-muted mb-1.5">Proof of Resolution Photo *</label>
+        <div onclick="document.getElementById('admProofInput').click()" class="cursor-pointer border-2 border-dashed theme-border theme-surface hover:border-emerald-500 rounded-2xl p-4 text-center transition">
+          <input id="admProofInput" type="file" accept="image/*" class="hidden" onchange="handleAdminProofPhoto(this.files[0])" />
+          <div id="admProofPlaceholder">
+            <i class="fa-solid fa-camera text-xl text-blue-500 mb-1"></i>
+            <div class="text-xs font-bold">Click to upload completion photo</div>
+            <div class="text-[11px] theme-text-muted">Auto-compressed for offline storage</div>
+          </div>
+          <div id="admProofPreviewWrap" class="hidden" onclick="event.stopPropagation()">
+            <img id="admProofPreview" src="" alt="Proof preview" class="max-h-40 mx-auto rounded-xl border border-emerald-500" />
+            <button type="button" onclick="clearAdminProofPhoto()" class="mt-2 text-xs font-bold text-rose-500">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('resolveModal')" class="px-4 py-2.5 rounded-xl theme-surface border font-bold text-xs">Cancel</button>
+        <button onclick="confirmAdminResolve()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm">
+          <i class="fa-solid fa-check mr-1"></i> Mark Resolved
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Demo Data Confirmation Modal -->
+  <div id="resetModal" onclick="if(event.target===this) closeModal('resetModal')" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="theme-card border rounded-3xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-xl mx-auto">
+        <i class="fa-solid fa-rotate-left"></i>
+      </div>
+      <h3 class="text-lg font-extrabold">Reset Demo Data?</h3>
+      <p class="text-xs theme-text-muted">This will restore the 5 pre-seeded Akurdi–Wakad sample complaints and clear custom entries.</p>
+      <div class="flex gap-2.5 pt-2">
+        <button onclick="closeModal('resetModal')" class="flex-1 py-2.5 rounded-xl theme-surface border text-xs font-bold">Cancel</button>
+        <button onclick="confirmResetDemoData()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">Reset Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Size Photo Lightbox Modal -->
+  <div id="imageModal" onclick="if(event.target===this) closeModal('imageModal')" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="relative max-w-3xl w-full theme-card border rounded-2xl p-2 shadow-2xl">
+      <button onclick="closeModal('imageModal')" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-slate-900 text-white border border-slate-700 shadow-lg flex items-center justify-center hover:bg-rose-600">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <img id="lightboxImg" src="" alt="Full size photo" class="w-full max-h-[80vh] object-contain rounded-xl" />
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT APPLICATION ENGINE                             -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = 'scrrs_offline_v3';
+    const THEME_KEY = 'scrrs_theme_pref';
+
+    // 5 Department Admins with Unique Passwords
+    const ADMINS = {
+      'water_admin':   { pass: 'water@123', dept: 'Water Department',      cat: 'Water Leakage', icon: '💧' },
+      'garbage_admin': { pass: 'clean@123', dept: 'Sanitation Team',       cat: 'Garbage',       icon: '🗑️' },
+      'road_admin':    { pass: 'road@123',  dept: 'Road Department',       cat: 'Pothole',       icon: '🛣️' },
+      'light_admin':   { pass: 'power@123', dept: 'Electrical Department', cat: 'Streetlight',   icon: '💡' },
+      'drain_admin':   { pass: 'drain@123', dept: 'Drainage Department',   cat: 'Drainage',      icon: '🌧️' }
+    };
+
+    const CAT_TO_DEPT = {
+      'Water Leakage': 'Water Department',
+      'Garbage':       'Sanitation Team',
+      'Pothole':       'Road Department',
+      'Streetlight':   'Electrical Department',
+      'Drainage':      'Drainage Department'
+    };
+
+    const WARD_COORDS = {
+      'Akurdi':        [18.6487, 73.7654],
+      'Ravet':         [18.6476, 73.7463],
+      'Punawale':      [18.6305, 73.7368],
+      'Tathawade':     [18.6186, 73.7554],
+      'Dange Chowk':   [18.6151, 73.7676],
+      'Bhumkar Chowk': [18.6048, 73.7532],
+      'Wakad':         [18.5987, 73.7648]
+    };
+
+    // Pre-Seeded Demo Complaints across Akurdi, Ravet, Tathawade, Dange Chowk, and Wakad
+    const SAMPLE_COMPLAINTS = [
+      {
+        id: 'SCR-1001', name: 'Aarav Sharma', mobile: '9876543210',
+        category: 'Water Leakage', dept: 'Water Department', ward: 'Akurdi', priority: 'High',
+        landmark: 'Akurdi Railway Station Approach Road', lat: 18.6487, lng: 73.7654,
+        description: 'Main water supply pipeline leaking near the station entrance.',
+        photo: null, proofPhoto: null, status: 'Pending',
+        createdAt: '03 Dec 2026, 08:15 AM', resolutionNote: ''
+      },
+      {
+        id: 'SCR-1002', name: 'Priya Nair', mobile: '9123456789',
+        category: 'Garbage', dept: 'Sanitation Team', ward: 'Ravet', priority: 'Normal',
+        landmark: 'Ravet BRT Bus Terminal Corner', lat: 18.6476, lng: 73.7463,
+        description: 'Community dustbins overflowing near the BRT junction.',
+        photo: null, proofPhoto: null, status: 'In Progress',
+        createdAt: '02 Dec 2026, 05:30 PM', resolutionNote: 'Sanitation van dispatched for clearance.'
+      },
+      {
+        id: 'SCR-1003', name: 'Aarav Sharma', mobile: '9876543210',
+        category: 'Pothole', dept: 'Road Department', ward: 'Dange Chowk', priority: 'Urgent',
+        landmark: 'Dange Chowk Flyover Service Lane', lat: 18.6151, lng: 73.7676,
+        description: 'Deep pothole causing traffic slowdown and risk to two-wheelers.',
+        photo: null, proofPhoto: null, status: 'Pending',
+        createdAt: '03 Dec 2026, 09:05 AM', resolutionNote: ''
+      },
+      {
+        id: 'SCR-1004', name: 'Rohan Deshmukh', mobile: '9988776655',
+        category: 'Streetlight', dept: 'Electrical Department', ward: 'Tathawade', priority: 'High',
+        landmark: 'Tathawade College Campus Road Pole #14', lat: 18.6186, lng: 73.7554,
+        description: 'Three consecutive LED streetlights are non-functional at night.',
+        photo: null, proofPhoto: null, status: 'Resolved',
+        createdAt: '01 Dec 2026, 07:45 PM', resolutionNote: 'Replaced faulty LED drivers and verified illumination.'
+      },
+      {
+        id: 'SCR-1005', name: 'Sneha Kulkarni', mobile: '9822334455',
+        category: 'Drainage', dept: 'Drainage Department', ward: 'Wakad', priority: 'Urgent',
+        landmark: 'Wakad Bridge Underpass', lat: 18.5987, lng: 73.7648,
+        description: 'Stormwater drain choked causing waterlogging after rain.',
+        photo: null, proofPhoto: null, status: 'Closed',
+        createdAt: '30 Nov 2026, 02:10 PM', resolutionNote: 'Jetting crew cleared blockage. Verified & Closed by Resident.'
+      }
+    ];
+
+    // Runtime State
+    let complaints = [];
+    let currentUser = null;
+    let pendingResident = null;
+    let generatedOtp = '';
+    let resendInterval = null;
+    let capturedGps = null;
+    let resPhotoBase64 = null;
+    let admProofBase64 = null;
+    let resolvingTicketId = null;
+    let lastCreatedId = '';
+    let adminTab = 'Pending';
+
+    // =========================================================
+    // THEME ENGINE (BRIGHT / DARK MODE WITH LOCALSTORAGE)
+    // =========================================================
+    function applyTheme(theme) {
+      const root = document.documentElement;
+      const isDark = theme === 'dark';
+      root.setAttribute('data-theme', isDark ? 'dark' : 'bright');
+      root.classList.toggle('dark', isDark);
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'bright');
+
+      document.querySelectorAll('.theme-toggle-label').forEach(el => {
+        el.textContent = isDark ? '☀️ Bright Mode' : '🌙 Dark Mode';
+      });
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'bright';
+      applyTheme(current === 'dark' ? 'bright' : 'dark');
+    }
+
+    // =========================================================
+    // STORAGE & UTILITY HELPERS
+    // =========================================================
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        complaints = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
+        if (!raw) localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
+      } catch {
+        complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
+      } catch {
+        showToast('Storage quota reached! Try uploading a smaller photo.', 'error');
+      }
+      if (currentUser?.role === 'resident') renderResidentViews();
+      if (currentUser?.role === 'admin') renderAdminDashboard();
+    }
+
+    function getTimestamp() {
+      const d = new Date();
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+        ', ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        info: 'bg-blue-600 text-white',
+        warn: 'bg-amber-500 text-slate-950',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center justify-between gap-3 ${colors[type] || colors.success}`;
+      el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      openModal('imageModal');
+    }
+
+    // HTML5 Canvas Image Compressor (max 500px width, 0.6 JPEG quality)
+    function compressImage(file, callback) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file.', 'warn');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_W = 500;
+          const scale = Math.min(MAX_W / img.width, 1);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL('image/jpeg', 0.6));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================
+    // AUTHENTICATION & 4-DIGIT OTP FLOW
+    // =========================================================
+    function switchAuthTab(tab) {
+      const isRes = tab === 'resident';
+      document.getElementById('residentLoginForm').classList.toggle('hidden', !isRes);
+      document.getElementById('adminLoginForm').classList.toggle('hidden', isRes);
+      document.getElementById('tabBtnResident').className = isRes
+        ? 'py-2.5 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm'
+        : 'py-2.5 rounded-xl text-xs font-bold transition theme-text-muted hover:text-blue-500';
+      document.getElementById('tabBtnAdmin').className = !isRes
+        ? 'py-2.5 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm'
+        : 'py-2.5 rounded-xl text-xs font-bold transition theme-text-muted hover:text-blue-500';
+    }
+
+    document.getElementById('residentLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('resLoginName').value.trim();
+      const mobile = document.getElementById('resLoginMobile').value.replace(/\D/g, '');
+      const ward = document.getElementById('resLoginWard').value;
+      if (mobile.length !== 10) {
+        showToast('Please enter a valid 10-digit mobile number.', 'warn');
+        return;
+      }
+      pendingResident = { role: 'resident', name, mobile, ward };
+      triggerOtp(mobile);
+    });
+
+    function triggerOtp(mobile) {
+      generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+      document.getElementById('otpTargetMobile').textContent = `+91 ${mobile}`;
+      document.getElementById('otpErrorMsg').textContent = '';
+
+      const inputs = document.querySelectorAll('.otp-digit');
+      inputs.forEach(i => i.value = '');
+
+      document.getElementById('smsToastBody').innerHTML = `Your Smart Community login OTP for <b>+91 ${mobile}</b> is <span class="px-2 py-0.5 rounded bg-blue-500/30 font-mono font-extrabold tracking-widest text-sm text-white">${generatedOtp}</span>.`;
+      document.getElementById('smsToast').classList.remove('hidden');
+
+      openModal('otpModal');
+      setTimeout(() => inputs[0].focus(), 100);
+      startResendTimer();
+    }
+
+    function startResendTimer() {
+      clearInterval(resendInterval);
+      let sec = 30;
+      const btn = document.getElementById('resendOtpBtn');
+      btn.disabled = true;
+      btn.innerHTML = `Resend in <span id="resendTimer">${sec}</span>s`;
+      resendInterval = setInterval(() => {
+        sec--;
+        if (sec <= 0) {
+          clearInterval(resendInterval);
+          btn.disabled = false;
+          btn.textContent = 'Resend OTP';
+        } else {
+          document.getElementById('resendTimer').textContent = sec;
+        }
+      }, 1000);
+    }
+
+    function resendOtp() {
+      if (pendingResident) triggerOtp(pendingResident.mobile);
+    }
+
+    function cancelOtp() {
+      clearInterval(resendInterval);
+      closeModal('otpModal');
+      document.getElementById('smsToast').classList.add('hidden');
+      pendingResident = null;
+    }
+
+    function verifyOtp() {
+      const entered = Array.from(document.querySelectorAll('.otp-digit')).map(i => i.value).join('');
+      const card = document.getElementById('otpCard');
+      if (entered.length !== 4 || entered !== generatedOtp) {
+        document.getElementById('otpErrorMsg').textContent = 'Incorrect OTP. Check the SMS banner above.';
+        card.classList.add('shake-anim');
+        setTimeout(() => card.classList.remove('shake-anim'), 350);
+        return;
+      }
+
+      clearInterval(resendInterval);
+      closeModal('otpModal');
+      document.getElementById('smsToast').classList.add('hidden');
+      currentUser = pendingResident;
+      pendingResident = null;
+      enterResidentWorkspace();
+      showToast(`Welcome, ${currentUser.name}! Mobile verified.`, 'success');
+    }
+
+    // Auto-advance & Backspace for OTP inputs
+    const otpInputs = document.querySelectorAll('.otp-digit');
+    otpInputs.forEach((inp, idx) => {
+      inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '');
+        if (inp.value && idx < otpInputs.length - 1) otpInputs[idx + 1].focus();
+        if (Array.from(otpInputs).every(i => i.value !== '')) verifyOtp();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !inp.value && idx > 0) otpInputs[idx - 1].focus();
+        if (e.key === 'Enter') verifyOtp();
+      });
+    });
+
+    // Admin Login
+    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('admLoginId').value.trim().toLowerCase();
+      const pass = document.getElementById('admLoginPass').value.trim();
+
+      if (ADMINS[id] && ADMINS[id].pass === pass) {
+        currentUser = { role: 'admin', id, ...ADMINS[id] };
+        document.getElementById('admLoginPass').value = '';
+        enterAdminWorkspace();
+        showToast(`Signed in to ${currentUser.dept}`, 'info');
+      } else {
+        showToast('Invalid Admin ID or Password.', 'error');
+      }
+    });
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('residentApp').classList.add('hidden');
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+      document.getElementById('residentLoginForm').reset();
+      document.getElementById('adminLoginForm').reset();
+    }
+
+    // =========================================================
+    // RESIDENT WORKSPACE
+    // =========================================================
+    function enterResidentWorkspace() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('residentApp').classList.remove('hidden');
+      document.getElementById('resNavUser').textContent = `${currentUser.name} • +91 ${currentUser.mobile}`;
+      document.getElementById('repWard').value = currentUser.ward;
+      switchResView('home');
+    }
+
+    function switchResView(view) {
+      document.querySelectorAll('#residentApp .view-section').forEach(s => s.classList.remove('active'));
+      document.getElementById('res-view-' + view).classList.add('active');
+
+      document.querySelectorAll('.res-nav-link').forEach(btn => {
+        const active = btn.dataset.resNav === view;
+        btn.className = active
+          ? 'res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
+          : 'res-nav-link px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 theme-text-muted hover:text-blue-500';
+      });
+
+      renderResidentViews();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleResMobileMenu(force) {
+      const menu = document.getElementById('resMobileMenu');
+      const open = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !open);
+      document.getElementById('resMobileIcon').className = open ? 'fa-solid fa-xmark text-base' : 'fa-solid fa-bars text-base';
+    }
+
+    function quickReportCat(cat) {
+      document.getElementById('repCat').value = cat;
+      switchResView('report');
+    }
+
+    // Live GPS Location with Tathawade/Akurdi Fallback
+    function captureLiveLocation() {
+      const btn = document.getElementById('gpsBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting...';
+
+      const setCoords = (lat, lng, fallback) => {
+        capturedGps = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+        document.getElementById('gpsCoordsText').textContent = `${capturedGps.lat}, ${capturedGps.lng}`;
+        document.getElementById('gpsBadge').classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Update Location';
+        showToast(fallback ? 'Using ward fallback GPS coordinates.' : 'Live GPS location captured!', 'info');
+      };
+
+      const ward = document.getElementById('repWard').value;
+      const fallback = WARD_COORDS[ward] || [18.6186, 73.7554];
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => setCoords(pos.coords.latitude, pos.coords.longitude, false),
+          () => setCoords(fallback[0], fallback[1], true),
+          { timeout: 5000 }
+        );
+      } else {
+        setCoords(fallback[0], fallback[1], true);
+      }
+    }
+
+    function clearGps() {
+      capturedGps = null;
+      document.getElementById('gpsBadge').classList.add('hidden');
+      document.getElementById('gpsBtn').innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Share Current Location';
+    }
+
+    // Drag-and-Drop Photo Upload
+    const dropzone = document.getElementById('resDropzone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleResPhoto(file);
+    });
+
+    function handleResPhoto(file) {
+      compressImage(file, (b64) => {
+        resPhotoBase64 = b64;
+        document.getElementById('resPhotoPreview').src = b64;
+        document.getElementById('resPhotoPlaceholder').classList.add('hidden');
+        document.getElementById('resPhotoPreviewWrap').classList.remove('hidden');
+      });
+    }
+
+    function clearResPhoto() {
+      resPhotoBase64 = null;
+      document.getElementById('repPhoto').value = '';
+      document.getElementById('resPhotoPreviewWrap').classList.add('hidden');
+      document.getElementById('resPhotoPlaceholder').classList.remove('hidden');
+    }
+
+    // Submit Complaint
+    document.getElementById('complaintForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cat = document.getElementById('repCat').value;
+      const ward = document.getElementById('repWard').value;
+      const fallback = WARD_COORDS[ward] || [18.6186, 73.7554];
+      const lat = capturedGps ? capturedGps.lat : fallback[0];
+      const lng = capturedGps ? capturedGps.lng : fallback[1];
+
+      let num = 1001 + complaints.length;
+      while (complaints.some(c => c.id === 'SCR-' + num)) num++;
+      const newId = 'SCR-' + num;
+
+      complaints.unshift({
+        id: newId,
+        name: currentUser.name,
+        mobile: currentUser.mobile,
+        category: cat,
+        dept: CAT_TO_DEPT[cat],
+        ward,
+        priority: document.getElementById('repPriority').value,
+        landmark: document.getElementById('repLandmark').value.trim(),
+        lat, lng,
+        description: document.getElementById('repDesc').value.trim(),
+        photo: resPhotoBase64,
+        proofPhoto: null,
+        status: 'Pending',
+        createdAt: getTimestamp(),
+        resolutionNote: ''
+      });
+
+      saveData();
+      e.target.reset();
+      document.getElementById('repWard').value = currentUser.ward;
+      clearGps();
+      clearResPhoto();
+
+      lastCreatedId = newId;
+      document.getElementById('confirmIdText').textContent = newId;
+      openModal('confirmModal');
+    });
+
+    function copyLastId() {
+      const ta = document.createElement('textarea');
+      ta.value = lastCreatedId;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${lastCreatedId} to clipboard!`, 'info');
+      } catch {
+        showToast(`Complaint ID: ${lastCreatedId}`, 'info');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function goTrackLastId() {
+      closeModal('confirmModal');
+      switchResView('track');
+      document.getElementById('trackInput').value = lastCreatedId;
+      renderTrackCard(lastCreatedId);
+    }
+
+    // Track Complaint by ID (4-Stage Progress Bar)
+    document.getElementById('trackForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      renderTrackCard(document.getElementById('trackInput').value.trim());
+    });
+
+    function quickTrack(id) {
+      document.getElementById('trackInput').value = id;
+      renderTrackCard(id);
+    }
+
+    function getStatusBadge(status) {
+      if (status === 'Pending') return 'bg-amber-500/15 text-amber-500';
+      if (status === 'In Progress') return 'bg-blue-500/15 text-blue-500';
+      if (status === 'Closed') return 'bg-slate-500/20 theme-text-muted';
+      return 'bg-emerald-500/15 text-emerald-500';
+    }
+
+    function renderTrackCard(rawId) {
+      const area = document.getElementById('trackResultArea');
+      if (!rawId) { area.innerHTML = ''; return; }
+      const item = complaints.find(c => c.id.toLowerCase() === rawId.toLowerCase());
+      if (!item) {
+        area.innerHTML = `<div class="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center text-xs font-bold text-rose-500">No complaint found with ID "${rawId}".</div>`;
+        return;
+      }
+
+      const stages = ['Pending', 'In Progress', 'Resolved', 'Closed'];
+      const stageIdx = stages.indexOf(item.status);
+
+      area.innerHTML = `
+        <div class="p-5 rounded-2xl theme-surface border space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-extrabold text-base text-blue-500">${item.id}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${getStatusBadge(item.status)}">${item.status}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded theme-card border">${item.priority}</span>
+            </div>
+            <span class="text-xs theme-text-muted">${item.createdAt}</span>
+          </div>
+
+          <!-- 4-Stage Visual Progress Bar -->
+          <div class="grid grid-cols-4 gap-2 text-center pt-1">
+            ${stages.map((st, idx) => `
+              <div>
+                <div class="w-7 h-7 mx-auto rounded-full text-xs font-bold flex items-center justify-center ${idx <= stageIdx ? 'bg-blue-600 text-white' : 'theme-card border theme-text-muted'}">${idx + 1}</div>
+                <div class="text-[11px] font-bold mt-1 ${idx <= stageIdx ? 'text-blue-500' : 'theme-text-muted'}">${st}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="text-xs space-y-1.5 pt-2 border-t theme-border">
+            <div><b>Category:</b> ${item.category} (${item.dept})</div>
+            <div><b>Location:</b> ${item.landmark}, <b>${item.ward}</b> (${item.lat}, ${item.lng})</div>
+            <div><b>Description:</b> ${item.description}</div>
+            ${item.resolutionNote ? `<div class="text-emerald-500 font-semibold pt-1"><b>Department Update:</b> ${item.resolutionNote}</div>` : ''}
+          </div>
+
+          <div class="flex flex-wrap gap-3">
+            ${item.photo ? `<div><div class="text-[10px] font-bold uppercase theme-text-muted mb-1">Issue Photo</div><img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="h-24 rounded-xl border theme-border cursor-pointer" /></div>` : ''}
+            ${item.proofPhoto ? `<div><div class="text-[10px] font-bold uppercase text-emerald-500 mb-1">Resolution Proof</div><img src="${item.proofPhoto}" onclick="openLightbox('${item.proofPhoto}')" class="h-24 rounded-xl border-2 border-emerald-500 cursor-pointer" /></div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function verifyAndCloseTicket(id) {
+      const item = complaints.find(c => c.id === id);
+      if (!item) return;
+      item.status = 'Closed';
+      item.resolutionNote = (item.resolutionNote ? item.resolutionNote + ' • ' : '') + 'Verified & Closed by Resident.';
+      saveData();
+      showToast(`Ticket ${id} verified and closed!`, 'success');
+    }
+
+    function renderResidentViews() {
+      // Home Stats
+      document.getElementById('homeStatTotal').textContent = complaints.length;
+      document.getElementById('homeStatPending').textContent = complaints.filter(c => c.status === 'Pending').length;
+      document.getElementById('homeStatProgress').textContent = complaints.filter(c => c.status === 'In Progress').length;
+      document.getElementById('homeStatResolved').textContent = complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length;
+
+      // Sample ID Chips on Track View
+      document.getElementById('sampleIdChips').innerHTML = complaints.slice(0, 5).map(c => `
+        <button type="button" onclick="quickTrack('${c.id}')" class="px-2.5 py-1 rounded-lg theme-surface border hover:border-blue-500 font-mono text-[11px] font-bold transition">${c.id}</button>
+      `).join('');
+
+      // My Tickets
+      const myTix = complaints.filter(c => c.mobile === currentUser.mobile);
+      document.getElementById('myTicketsCount').textContent = `${myTix.length} Ticket${myTix.length === 1 ? '' : 's'}`;
+      document.getElementById('myTicketsList').innerHTML = myTix.length ? myTix.map(c => `
+        <div class="theme-card rounded-2xl p-5 border flex flex-col sm:flex-row justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono font-extrabold text-sm text-blue-500">${c.id}</span>
+              <span class="font-bold text-sm">${c.category}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${getStatusBadge(c.status)}">${c.status}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded theme-surface border">${c.priority}</span>
+            </div>
+            <div class="text-xs theme-text-muted">📍 ${c.landmark}, <b>${c.ward}</b> • ${c.createdAt}</div>
+            <p class="text-xs">${c.description}</p>
+            ${c.resolutionNote ? `<div class="text-xs text-emerald-500 font-medium bg-emerald-500/10 px-3 py-1.5 rounded-lg inline-block"><b>Update:</b> ${c.resolutionNote}</div>` : ''}
+            <div class="flex gap-2 pt-1">
+              ${c.photo ? `<img src="${c.photo}" onclick="openLightbox('${c.photo}')" class="h-16 rounded-lg border theme-border cursor-pointer" title="Issue photo" />` : ''}
+              ${c.proofPhoto ? `<img src="${c.proofPhoto}" onclick="openLightbox('${c.proofPhoto}')" class="h-16 rounded-lg border-2 border-emerald-500 cursor-pointer" title="Resolution proof" />` : ''}
+            </div>
+          </div>
+          <div class="flex sm:flex-col justify-end gap-2 shrink-0">
+            ${c.status === 'Resolved' ? `
+              <button onclick="verifyAndCloseTicket('${c.id}')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                <i class="fa-solid fa-circle-check mr-1"></i> Verify &amp; Close
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('') : `<div class="theme-card rounded-2xl p-8 border text-center text-xs theme-text-muted">You haven't reported any complaints yet with +91 ${currentUser.mobile}.</div>`;
+    }
+
+    // =========================================================
+    // ADMIN WORKSPACE
+    // =========================================================
+    function enterAdminWorkspace() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('residentApp').classList.add('hidden');
+      document.getElementById('adminApp').classList.remove('hidden');
+
+      document.getElementById('admHeaderDept').textContent = `${currentUser.icon} ${currentUser.dept}`;
+      document.getElementById('admHeaderCategory').textContent = `Managing: ${currentUser.cat} • Akurdi–Wakad Corridor`;
+      adminTab = 'Pending';
+      renderAdminDashboard();
+    }
+
+    function setAdminTab(tab) {
+      adminTab = tab;
+      renderAdminDashboard();
+    }
+
+    function adminStartProgress(id) {
+      const item = complaints.find(c => c.id === id);
+      if (!item) return;
+      item.status = 'In Progress';
+      item.resolutionNote = `${currentUser.dept} crew dispatched to site.`;
+      saveData();
+      showToast(`Complaint ${id} moved to In Progress.`, 'info');
+    }
+
+    function adminReopen(id) {
+      const item = complaints.find(c => c.id === id);
+      if (!item) return;
+      item.status = 'In Progress';
+      item.resolutionNote = `Reopened by ${currentUser.dept} for follow-up inspection.`;
+      saveData();
+      showToast(`Complaint ${id} reopened.`, 'warn');
+    }
+
+    function openResolveModal(id) {
+      resolvingTicketId = id;
+      document.getElementById('resolveTicketIdText').textContent = id;
+      document.getElementById('admResolveNote').value = '';
+      clearAdminProofPhoto();
+      openModal('resolveModal');
+    }
+
+    function handleAdminProofPhoto(file) {
+      compressImage(file, (b64) => {
+        admProofBase64 = b64;
+        document.getElementById('admProofPreview').src = b64;
+        document.getElementById('admProofPlaceholder').classList.add('hidden');
+        document.getElementById('admProofPreviewWrap').classList.remove('hidden');
+      });
+    }
+
+    function clearAdminProofPhoto() {
+      admProofBase64 = null;
+      document.getElementById('admProofInput').value = '';
+      document.getElementById('admProofPreviewWrap').classList.add('hidden');
+      document.getElementById('admProofPlaceholder').classList.remove('hidden');
+    }
+
+    function confirmAdminResolve() {
+      const note = document.getElementById('admResolveNote').value.trim();
+      if (!note) {
+        showToast('Please enter a resolution note.', 'warn');
+        return;
+      }
+      if (!admProofBase64) {
+        showToast('Please upload a Proof of Resolution photo.', 'warn');
+        return;
+      }
+      const item = complaints.find(c => c.id === resolvingTicketId);
+      if (!item) return;
+
+      item.status = 'Resolved';
+      item.proofPhoto = admProofBase64;
+      item.resolutionNote = note;
+      resolvingTicketId = null;
+      closeModal('resolveModal');
+      saveData();
+      showToast(`Complaint ${item.id} marked as Resolved!`, 'success');
+    }
+
+    function confirmResetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      loadData();
+      closeModal('resetModal');
+      renderAdminDashboard();
+      showToast('Demo data restored successfully!', 'info');
+    }
+
+    function renderAdminDashboard() {
+      const deptItems = complaints.filter(c => c.dept === currentUser.dept);
+
+      document.getElementById('admKpiTotal').textContent = deptItems.length;
+      document.getElementById('admKpiPending').textContent = deptItems.filter(c => c.status === 'Pending').length;
+      document.getElementById('admKpiProgress').textContent = deptItems.filter(c => c.status === 'In Progress').length;
+      document.getElementById('admKpiResolved').textContent = deptItems.filter(c => c.status === 'Resolved' || c.status === 'Closed').length;
+
+      document.querySelectorAll('.adm-tab-btn').forEach(btn => {
+        const active = btn.dataset.admTab === adminTab;
+        btn.className = active
+          ? 'adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-blue-600 text-white shadow-sm'
+          : 'adm-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition theme-surface border theme-text-muted hover:text-blue-500';
+      });
+
+      const q = (document.getElementById('admSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = deptItems.filter(c => {
+        const matchTab =
+          adminTab === 'All' ||
+          (adminTab === 'Resolved' ? (c.status === 'Resolved' || c.status === 'Closed') : c.status === adminTab);
+        const matchQ = !q || c.id.toLowerCase().includes(q) || c.landmark.toLowerCase().includes(q) || c.ward.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
+        return matchTab && matchQ;
+      });
+
+      const listEl = document.getElementById('admComplaintsList');
+      listEl.innerHTML = filtered.length ? filtered.map(c => `
+        <div class="theme-card rounded-2xl p-5 sm:p-6 border flex flex-col lg:flex-row justify-between gap-5">
+          <div class="flex-1 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono font-extrabold text-sm text-blue-500">${c.id}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${getStatusBadge(c.status)}">${c.status}</span>
+              <span class="text-xs font-bold bg-blue-500/10 text-blue-500 px-2.5 py-0.5 rounded-lg">${c.ward}</span>
+              <span class="text-xs px-2 py-0.5 rounded theme-surface border">${c.priority}</span>
+            </div>
+            <p class="text-sm">${c.description}</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs theme-text-muted">
+              <span><i class="fa-solid fa-user mr-1"></i> <b>${c.name}</b> (+91 ${c.mobile})</span>
+              <span><i class="fa-solid fa-location-dot text-blue-500 mr-1"></i> ${c.landmark}</span>
+              <span><i class="fa-regular fa-clock mr-1"></i> ${c.createdAt}</span>
+            </div>
+            ${c.resolutionNote ? `<div class="text-xs theme-surface px-3 py-2 rounded-xl border"><b>Log:</b> ${c.resolutionNote}</div>` : ''}
+          </div>
+
+          <div class="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0 lg:w-56 border-t lg:border-t-0 lg:border-l theme-border pt-4 lg:pt-0 lg:pl-5">
+            <div class="flex gap-2">
+              ${c.photo ? `<img src="${c.photo}" onclick="openLightbox('${c.photo}')" class="w-20 h-16 object-cover rounded-xl border theme-border cursor-pointer" title="Resident Photo" />` : ''}
+              ${c.proofPhoto ? `<img src="${c.proofPhoto}" onclick="openLightbox('${c.proofPhoto}')" class="w-20 h-16 object-cover rounded-xl border-2 border-emerald-500 cursor-pointer" title="Resolution Proof" />` : ''}
+            </div>
+
+            <div class="flex flex-col gap-2 w-full">
+              ${c.status === 'Pending' ? `
+                <button onclick="adminStartProgress('${c.id}')" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition">
+                  <i class="fa-solid fa-play mr-1"></i> Start Progress
+                </button>
+              ` : ''}
+              ${c.status === 'In Progress' ? `
+                <button onclick="openResolveModal('${c.id}')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                  <i class="fa-solid fa-camera mr-1"></i> Resolve Complaint
+                </button>
+              ` : ''}
+              ${(c.status === 'Resolved' || c.status === 'Closed') ? `
+                <button onclick="adminReopen('${c.id}')" class="w-full py-2 px-4 rounded-xl theme-surface border hover:border-amber-500 hover:text-amber-500 font-bold text-xs transition">
+                  <i class="fa-solid fa-rotate-right mr-1"></i> Reopen
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('') : `<div class="theme-card rounded-2xl p-10 border text-center text-xs theme-text-muted">No complaints in "${adminTab}" for ${currentUser.dept}.</div>`;
+    }
+
+    // Bootstrap Application
+    applyTheme(localStorage.getItem(THEME_KEY) || 'bright');
+    loadData();
+  </script>
+</body>
+</html>
