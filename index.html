@@ -12,7 +12,12 @@
   <!-- Google Font: Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const SUPABASE_URL = 'https://mzmqcmlyggdgzldxkwma.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ls_X8UNPsraUmseLOXmRsg_3-4muoXK';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -878,21 +883,83 @@
     // =========================================================
     // STORAGE & UTILITY HELPERS
     // =========================================================
-    function loadData() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        complaints = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
-        if (!raw) localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
-      } catch {
-        complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
-      }
+    function complaintFromRow(row) {
+      return {
+        id: row.id,
+        name: row.name,
+        mobile: row.mobile,
+        category: row.category,
+        dept: row.dept,
+        ward: row.ward,
+        priority: row.priority,
+        landmark: row.landmark,
+        lat: row.lat,
+        lng: row.lng,
+        description: row.description,
+        photo: row.photo,
+        proofPhoto: row.proof_photo,
+        status: row.status,
+        createdAt: row.created_at,
+        resolutionNote: row.resolution_note || ''
+      };
     }
 
-    function saveData() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
-      } catch {
-        showToast('Storage quota reached! Try uploading a smaller photo.', 'error');
+    function complaintToRow(c) {
+      return {
+        id: c.id,
+        name: c.name,
+        mobile: c.mobile,
+        category: c.category,
+        dept: c.dept,
+        ward: c.ward,
+        priority: c.priority,
+        landmark: c.landmark,
+        lat: c.lat,
+        lng: c.lng,
+        description: c.description,
+        photo: c.photo,
+        proof_photo: c.proofPhoto,
+        status: c.status,
+        created_at: c.createdAt,
+        resolution_note: c.resolutionNote || ''
+      };
+    }
+
+    async function loadData() {
+      const { data, error } = await supabaseClient
+        .from('complaints')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
+        showToast('Could not connect to Supabase. Using demo data.', 'error');
+        console.error(error);
+      } else if (!data || data.length === 0) {
+        complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
+        const { error: seedError } = await supabaseClient
+          .from('complaints')
+          .insert(complaints.map(complaintToRow));
+        if (seedError) {
+          showToast('Database is reachable, but demo data could not be seeded.', 'error');
+          console.error(seedError);
+        }
+      } else {
+        complaints = data.map(complaintFromRow);
+      }
+      if (currentUser?.role === 'resident') renderResidentViews();
+      if (currentUser?.role === 'admin') renderAdminDashboard();
+    }
+
+    async function saveData() {
+      const { error } = await supabaseClient
+        .from('complaints')
+        .upsert(complaints.map(complaintToRow), { onConflict: 'id' });
+
+      if (error) {
+        showToast('Could not save to Supabase.', 'error');
+        console.error(error);
+        return;
       }
       if (currentUser?.role === 'resident') renderResidentViews();
       if (currentUser?.role === 'admin') renderAdminDashboard();
@@ -1459,9 +1526,26 @@
       showToast(`Complaint ${item.id} marked as Resolved!`, 'success');
     }
 
-    function confirmResetDemoData() {
-      localStorage.removeItem(STORAGE_KEY);
-      loadData();
+    async function confirmResetDemoData() {
+      const { error: deleteError } = await supabaseClient
+        .from('complaints')
+        .delete()
+        .neq('id', '');
+      if (deleteError) {
+        showToast('Could not reset Supabase data.', 'error');
+        console.error(deleteError);
+        return;
+      }
+
+      complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
+      const { error: seedError } = await supabaseClient
+        .from('complaints')
+        .insert(complaints.map(complaintToRow));
+      if (seedError) {
+        showToast('Could not restore demo data.', 'error');
+        console.error(seedError);
+        return;
+      }
       closeModal('resetModal');
       renderAdminDashboard();
       showToast('Demo data restored successfully!', 'info');
