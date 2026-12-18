@@ -851,6 +851,8 @@
     let complaints = [];
     let currentUser = null;
     let pendingResident = null;
+    let complaintSaveInProgress = false;
+    let complaintDataVersion = 0;
     let generatedOtp = '';
     let resendInterval = null;
     let capturedGps = null;
@@ -959,8 +961,38 @@
       if (error) {
         showToast(`Could not save to Supabase: ${error.message}`, 'error');
         console.error(error);
+        return false;
+      }
+      if (currentUser?.role === 'resident') renderResidentViews();
+      if (currentUser?.role === 'admin') renderAdminDashboard();
+      complaintDataVersion++;
+      return true;
+    }
+
+    async function refreshComplaints() {
+      if (complaintSaveInProgress) return;
+
+      const version = complaintDataVersion;
+      let data;
+      try {
+        const result = await supabaseClient
+          .from('complaints')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (result.error) {
+          showToast(`Could not refresh complaints: ${result.error.message}`, 'error');
+          console.error(result.error);
+          return;
+        }
+        data = result.data;
+      } catch (error) {
+        showToast('Could not refresh complaints. Please try again.', 'error');
+        console.error(error);
         return;
       }
+
+      if (complaintSaveInProgress || version !== complaintDataVersion) return;
+      complaints = (data || []).map(complaintFromRow);
       if (currentUser?.role === 'resident') renderResidentViews();
       if (currentUser?.role === 'admin') renderAdminDashboard();
     }
@@ -1184,6 +1216,7 @@
       });
 
       renderResidentViews();
+      if (view === 'tickets') refreshComplaints();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -1270,8 +1303,13 @@
     }
 
     // Submit Complaint
-    document.getElementById('complaintForm').addEventListener('submit', (e) => {
+    document.getElementById('complaintForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (complaintSaveInProgress) return;
+      complaintSaveInProgress = true;
+      const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Saving Complaint...';
       const cat = document.getElementById('repCat').value;
       const ward = document.getElementById('repWard').value;
       const fallback = WARD_COORDS[ward] || [18.6186, 73.7554];
@@ -1300,7 +1338,24 @@
         resolutionNote: ''
       });
 
-      saveData();
+      let saved = false;
+      try {
+        saved = await saveData();
+      } catch (error) {
+        showToast('Could not save complaint. Please try again.', 'error');
+        console.error(error);
+      } finally {
+        complaintSaveInProgress = false;
+        submitButton.disabled = false;
+        submitButton.innerHTML = '<i class="fa-solid fa-paper-plane mr-1.5"></i> Submit Complaint';
+      }
+
+      if (!saved) {
+        complaints = complaints.filter(c => c.id !== newId);
+        renderResidentViews();
+        return;
+      }
+
       e.target.reset();
       document.getElementById('repWard').value = currentUser.ward;
       clearGps();
