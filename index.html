@@ -933,7 +933,7 @@
 
       if (error) {
         complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
-        showToast('Could not connect to Supabase. Using demo data.', 'error');
+        showToast(`Could not connect to Supabase: ${error.message}. Using demo data.`, 'error');
         console.error(error);
       } else if (!data || data.length === 0) {
         complaints = JSON.parse(JSON.stringify(SAMPLE_COMPLAINTS));
@@ -957,7 +957,7 @@
         .upsert(complaints.map(complaintToRow), { onConflict: 'id' });
 
       if (error) {
-        showToast('Could not save to Supabase.', 'error');
+        showToast(`Could not save to Supabase: ${error.message}`, 'error');
         console.error(error);
         return;
       }
@@ -981,7 +981,14 @@
       };
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center justify-between gap-3 ${colors[type] || colors.success}`;
-      el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100">✕</button>`;
+      const message = document.createElement('span');
+      message.textContent = msg;
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.className = 'opacity-80 hover:opacity-100';
+      dismiss.textContent = '✕';
+      dismiss.addEventListener('click', () => el.remove());
+      el.append(message, dismiss);
       container.appendChild(el);
       setTimeout(() => el.remove(), 3800);
     }

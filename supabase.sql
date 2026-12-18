@@ -17,6 +17,9 @@ create table if not exists public.complaints (
   resolution_note text not null default ''
 );
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.complaints to anon, authenticated;
+
 alter table public.complaints enable row level security;
 
 drop policy if exists "Public read complaints" on public.complaints;
