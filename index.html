@@ -775,6 +775,7 @@
   <script>
     const STORAGE_KEY = 'scrrs_offline_v3';
     const THEME_KEY = 'scrrs_theme_pref';
+    const SESSION_KEY = 'scrrs_auth_session_v1';
 
     // 5 Department Admins with Unique Passwords
     const ADMINS = {
@@ -1117,6 +1118,7 @@
       document.getElementById('smsToast').classList.add('hidden');
       currentUser = pendingResident;
       pendingResident = null;
+      persistSession();
       enterResidentWorkspace();
       showToast(`Welcome, ${currentUser.name}! Mobile verified.`, 'success');
     }
@@ -1142,7 +1144,9 @@
       const pass = document.getElementById('admLoginPass').value.trim();
 
       if (ADMINS[id] && ADMINS[id].pass === pass) {
-        currentUser = { role: 'admin', id, ...ADMINS[id] };
+        const { dept, cat, icon } = ADMINS[id];
+        currentUser = { role: 'admin', id, dept, cat, icon };
+        persistSession();
         document.getElementById('admLoginPass').value = '';
         enterAdminWorkspace();
         showToast(`Signed in to ${currentUser.dept}`, 'info');
@@ -1151,8 +1155,56 @@
       }
     });
 
+    function persistSession() {
+      const session = currentUser.role === 'admin'
+        ? { role: 'admin', id: currentUser.id }
+        : {
+            role: 'resident',
+            name: currentUser.name,
+            mobile: currentUser.mobile,
+            ward: currentUser.ward
+          };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    }
+
+    function restoreSession() {
+      const storedSession = localStorage.getItem(SESSION_KEY);
+      if (!storedSession) return;
+
+      let session;
+      try {
+        session = JSON.parse(storedSession);
+      } catch {
+        localStorage.removeItem(SESSION_KEY);
+        return;
+      }
+
+      if (session?.role === 'resident'
+        && typeof session.name === 'string'
+        && session.name.trim()
+        && typeof session.mobile === 'string'
+        && /^\d{10}$/.test(session.mobile)
+        && typeof session.ward === 'string'
+        && Object.prototype.hasOwnProperty.call(WARD_COORDS, session.ward)) {
+        currentUser = {
+          role: 'resident',
+          name: session.name,
+          mobile: session.mobile,
+          ward: session.ward
+        };
+        enterResidentWorkspace();
+      } else if (session?.role === 'admin' && typeof session.id === 'string' && ADMINS[session.id]) {
+        const { dept, cat, icon } = ADMINS[session.id];
+        currentUser = { role: 'admin', id: session.id, dept, cat, icon };
+        enterAdminWorkspace();
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+
     function logout() {
       currentUser = null;
+      localStorage.removeItem(SESSION_KEY);
       document.getElementById('residentApp').classList.add('hidden');
       document.getElementById('adminApp').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
@@ -1631,6 +1683,7 @@
 
     // Bootstrap Application
     applyTheme(localStorage.getItem(THEME_KEY) || 'bright');
+    restoreSession();
     loadData();
   </script>
 </body>
